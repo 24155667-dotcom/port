@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>UTKARSH — Developer Cockpit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-deep: #03060f;
+    --glass-bg: rgba(8,16,36,0.6);
+    --glass-border: rgba(30,90,220,0.15);
+    --glass-border-bright: rgba(30,90,220,0.32);
+    --rb-navy: #1c1d9e;
+    --rb-blue: #3b4bc8;
+    --rb-yellow: #ffd700;
+    --rb-red: #d40000;
+    --rb-blue-glow: rgba(59,75,200,0.4);
+    --rb-yellow-glow: rgba(255,215,0,0.3);
+    --accent-blue: #3b6eff;
+    --text-primary: rgba(230,238,255,0.96);
+    --text-secondary: rgba(160,185,230,0.78);
+    --text-muted: rgba(100,130,185,0.65);
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+    --ease: cubic-bezier(0.22,1,0.36,1);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: var(--mono);
+    overflow-x: hidden;
+    cursor: none;
+  }
+  /* restore pointer for interactive elements */
+  a, button, [role="button"] { cursor: pointer; }
+
+  /* ══ RED BULL CURSOR ══ */
+  #rb-cursor {
+    position: fixed; z-index: 9999; pointer-events: none;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--rb-yellow);
+    box-shadow: 0 0 10px var(--rb-yellow-glow), 0 0 22px var(--rb-yellow-glow);
+    transform: translate(-50%,-50%);
+    transition: width .15s, height .15s, background .2s, box-shadow .2s;
+    will-change: left, top;
+  }
+  #rb-ring {
+    position: fixed; z-index: 9998; pointer-events: none;
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1.5px solid var(--rb-navy);
+    background: rgba(28,29,158,0.07);
+    transform: translate(-50%,-50%);
+    transition: width .3s var(--ease), height .3s var(--ease), border-color .3s;
+    will-change: left, top;
+  }
+  body.hov #rb-cursor {
+    width: 16px; height: 16px;
+    background: var(--rb-red);
+    box-shadow: 0 0 18px rgba(212,0,0,0.6), 0 0 36px rgba(212,0,0,0.3);
+  }
+  body.hov #rb-ring {
+    width: 48px; height: 48px;
+    border-color: var(--rb-yellow);
+    background: rgba(255,215,0,0.04);
+  }
+
+  /* ══ CANVAS ══ */
+  #bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+  /* ══ GLOW FOLLOW ══ */
+  #glow {
+    position: fixed; z-index: 1; pointer-events: none;
+    width: 500px; height: 500px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(28,29,158,0.05) 0%, transparent 70%);
+    transform: translate(-50%,-50%);
+    transition: left .9s ease, top .9s ease;
+  }
+
+  /* ══ BOTTOM TRACK ══ */
+  .track-wrap { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; pointer-events: none; }
+  .track-road { height: 3px; background: linear-gradient(90deg,transparent 0%,rgba(28,29,158,.55) 15%,var(--rb-navy) 40%,var(--rb-blue) 50%,var(--rb-navy) 60%,rgba(28,29,158,.55) 85%,transparent 100%); }
+  .track-car { position: absolute; bottom: 4px; width: 64px; height: 20px; animation: car-drive 18s linear infinite; }
+  @keyframes car-drive { 0%{left:-80px;} 100%{left:calc(100% + 80px);} }
+
+  /* ══ TELEMETRY BAR ══ */
+  .tele-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    height: 38px;
+    background: rgba(2,4,14,0.88);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--glass-border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 26px;
+    font-size: 10px; letter-spacing: 0.11em;
+  }
+  .tele-left, .tele-right { display: flex; align-items: center; gap: 20px; }
+  .tele-item { display: flex; align-items: center; gap: 6px; }
+  .tele-lbl { color: var(--text-muted); text-transform: uppercase; }
+  .tele-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tele-val.blue  { color: var(--rb-blue); }
+  .tele-val.yellow{ color: var(--rb-yellow); }
+  .tele-val.red   { color: var(--rb-red); }
+  .tele-val.green { color: #22dd66; }
+  .live-dot { width: 5px; height: 5px; border-radius: 50%; background: #22dd66; animation: pdot 1.8s ease-in-out infinite; }
+  @keyframes pdot { 0%,100%{opacity:1;} 50%{opacity:.2;} }
+  .rpm-bar-wrap { display: flex; align-items: center; gap: 4px; }
+  .rpm-seg { width: 5px; height: 12px; border-radius: 1px; background: var(--glass-border); transition: background .08s; }
+  .rpm-seg.lit      { background: var(--rb-blue); }
+  .rpm-seg.warn     { background: var(--rb-yellow); }
+  .rpm-seg.redzone  { background: var(--rb-red); }
+  .nav-links { display: flex; gap: 26px; }
+  .nav-links a {
+    color: var(--text-muted); text-decoration: none;
+    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    transition: color .2s; cursor: pointer;
+  }
+  .nav-links a:hover { color: var(--rb-yellow); }
+
+  /* ══ GEAR DISPLAY ══ */
+  .gear-hud {
+    position: fixed; left: 22px; bottom: 20px; z-index: 50;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 9px; color: var(--text-muted); letter-spacing: .1em;
+  }
+  .gear-num {
+    font-family: var(--sans); font-size: 38px; font-weight: 800;
+    color: var(--rb-yellow); line-height: 1;
+    text-shadow: 0 0 22px var(--rb-yellow-glow);
+    transition: all .15s;
+  }
+
+  /* ══ SIDE HUD ══ */
+  .side-hud {
+    position: fixed; right: 20px; top: 50%; transform: translateY(-50%);
+    z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .hud-pip {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--glass-border-bright);
+    cursor: pointer; transition: background .2s, transform .2s;
+  }
+  .hud-pip.on { background: var(--rb-yellow); transform: scale(1.7); }
+
+  /* ══ PAGE ══ */
+  .page { position: relative; z-index: 10; }
+
+  /* ══ HERO ══ */
+  #hero { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 58px 24px 60px; position: relative; }
+
+  .terminal-card {
+    width: min(690px, 100%);
+    background: var(--glass-bg);
+    backdrop-filter: blur(30px) saturate(1.7);
+    -webkit-backdrop-filter: blur(30px) saturate(1.7);
+    border: 1px solid var(--glass-border-bright);
+    border-radius: 16px;
+    box-shadow: 0 44px 110px rgba(0,0,0,.65), 0 0 70px rgba(28,29,158,.1), inset 0 1px 0 rgba(255,255,255,.05);
+    overflow: hidden;
+    animation: fade-up .9s var(--ease) both;
+  }
+  @keyframes fade-up { from{opacity:0;transform:translateY(28px);} to{opacity:1;transform:translateY(0);} }
+
+  .term-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 18px;
+    background: rgba(255,255,255,.025);
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .tdots { display: flex; gap: 7px; }
+  .tdot { width: 11px; height: 11px; border-radius: 50%; }
+  .tdot.c { background: #d40000; box-shadow: 0 0 7px rgba(212,0,0,.5); }
+  .tdot.m { background: #f5a623; }
+  .tdot.x { background: #27c93f; }
+  .term-title-lbl { font-size: 11px; color: var(--text-muted); letter-spacing: .08em; }
+  .rb-badge {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 9px; padding: 2px 9px; border-radius: 20px;
+    background: rgba(28,29,158,.25); border: 1px solid rgba(28,29,158,.5);
+    color: var(--rb-yellow); letter-spacing: .1em;
+  }
+
+  .term-body { padding: 26px 28px 30px; }
+  .tline { font-size: 13px; line-height: 1.95; opacity: 0; transform: translateX(-6px); animation: line-in .35s var(--ease) forwards; }
+  @keyframes line-in { to{opacity:1;transform:translateX(0);} }
+  .tline:nth-child(1){animation-delay:.5s}
+  .tline:nth-child(2){animation-delay:.72s}
+  .tline:nth-child(3){animation-delay:.92s}
+  .tline:nth-child(4){animation-delay:1.12s}
+  .tline:nth-child(5){animation-delay:1.32s}
+  .tline:nth-child(6){animation-delay:1.52s}
+  .tline:nth-child(7){animation-delay:1.72s}
+  .tline:nth-child(8){animation-delay:1.92s}
+  .tline:nth-child(9){animation-delay:2.12s}
+  .tdiv { height:1px; margin:14px 0; background:linear-gradient(90deg,rgba(59,75,200,.5),transparent); opacity:0; animation:line-in .3s var(--ease) 1.4s forwards; }
+
+  .tp  { color: var(--rb-blue); }
+  .tk  { color: var(--text-muted); min-width: 90px; display: inline-block; }
+  .tv  { color: var(--text-primary); }
+  .tv.big { font-family: var(--sans); font-size: 24px; font-weight: 800; letter-spacing: .05em; color: #fff; }
+  .tv.ok  { color: #22dd66; }
+  .tv.hl  { color: var(--rb-yellow); }
+  .tv.bl  { color: #5b8eff; }
+  .tcur { display: inline-block; width: 8px; height: 14px; background: var(--rb-yellow); vertical-align: middle; animation: blink 1.1s step-end infinite; }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+
+  .cta-row {
+    display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap;
+    opacity: 0; animation: line-in .4s var(--ease) 2.55s forwards;
+  }
+  .btn-p, .btn-g {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
+    padding: 10px 22px; border-radius: 7px;
+    display: inline-flex; align-items: center; gap: 8px;
+    text-decoration: none; border: none; outline: none;
+    transition: all .25s var(--ease);
+    cursor: pointer; user-select: none;
+  }
+  .btn-p {
+    background: var(--rb-navy); color: var(--rb-yellow);
+    border: 1px solid rgba(28,29,158,.8);
+    box-shadow: 0 0 28px rgba(28,29,158,.4);
+  }
+  .btn-p:hover {
+    background: var(--rb-blue); color: #fff;
+    box-shadow: 0 0 44px rgba(59,75,200,.6);
+    transform: translateY(-2px);
+  }
+  .btn-g {
+    background: transparent; color: var(--text-secondary);
+    border: 1px solid var(--glass-border-bright);
+  }
+  .btn-g:hover {
+    background: rgba(59,75,200,.1); color: var(--text-primary);
+    border-color: rgba(59,75,200,.4);
+    transform: translateY(-2px);
+  }
+
+  .scroll-cue {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    font-size: 9px; letter-spacing: .15em; color: var(--text-muted);
+    opacity: 0; animation: line-in .4s var(--ease) 3.1s forwards;
+  }
+  .sc-arr { width: 14px; height: 14px; border-right: 1px solid var(--text-muted); border-bottom: 1px solid var(--text-muted); transform: rotate(45deg); animation: sc-b 2s ease-in-out infinite; }
+  @keyframes sc-b { 0%,100%{transform:rotate(45deg) translateY(0);} 50%{transform:rotate(45deg) translateY(4px);} }
+
+  /* ══ CHECKERED FLAG DIVIDER ══ */
+  .flag-div { max-width:960px; margin:0 auto; padding:0 24px; display:flex; height:8px; overflow:hidden; opacity:.22; }
+  .flag-cell { flex:1; height:8px; }
+  .flag-cell:nth-child(odd){ background:#fff; }
+  .flag-cell:nth-child(even){ background:#111; }
+
+  /* ══ SECTIONS ══ */
+  .section { padding: 100px 24px; max-width: 960px; margin: 0 auto; }
+  .sec-head { display: flex; align-items: center; gap: 14px; margin-bottom: 50px; }
+  .sec-idx { font-size: 10px; color: var(--rb-yellow); letter-spacing: .15em; padding: 3px 10px; border: 1px solid rgba(255,215,0,.3); border-radius: 4px; }
+  .sec-title { font-family: var(--sans); font-size: 26px; font-weight: 800; color: var(--text-primary); letter-spacing: .02em; }
+  .sec-line { flex: 1; height: 1px; background: linear-gradient(90deg, var(--glass-border-bright), transparent); }
+  .reveal { opacity:0; transform:translateY(26px); transition:opacity .7s var(--ease), transform .7s var(--ease); }
+  .reveal.vis { opacity:1; transform:translateY(0); }
+
+  /* ══ SKILLS ══ */
+  .skills-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px,1fr)); gap: 14px; }
+  .skill-row { background:var(--glass-bg); border:1px solid var(--glass-border); border-radius:10px; padding:16px 18px; display:flex; flex-direction:column; gap:9px; transition:border-color .25s, transform .25s; }
+  .skill-row:hover { border-color:rgba(28,29,158,.5); transform:translateY(-3px); }
+  .skill-lbl { font-size:10px; color:var(--text-muted); letter-spacing:.1em; text-transform:uppercase; }
+  .skill-track { position:relative; height:3px; background:rgba(28,29,158,.15); border-radius:2px; overflow:hidden; }
+  .skill-fill { position:absolute; left:0; top:0; height:100%; width:0; border-radius:2px; background:linear-gradient(90deg, var(--rb-navy), var(--rb-blue)); transition:width 1.3s var(--ease); }
+  .skill-fill.gold { background: linear-gradient(90deg, #b8860b, var(--rb-yellow)); }
+  .skill-tags { display:flex; flex-wrap:wrap; gap:6px; }
+  .stag { font-size:10px; padding:3px 9px; border-radius:4px; background:rgba(28,29,158,.08); border:1px solid rgba(28,29,158,.2); color:var(--text-secondary); letter-spacing:.04em; }
+
+  /* ══ PROJECTS ══ */
+  .proj-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:20px; }
+  .proj-card { position:relative; overflow:hidden; background:var(--glass-bg); border:1px solid var(--glass-border); border-radius:14px; padding:28px 24px; transition:border-color .3s, transform .3s, box-shadow .3s; cursor:pointer; }
+  .proj-card::after { content:''; position:absolute; top:0; left:0; width:3px; height:0%; background:linear-gradient(180deg, var(--rb-red), var(--rb-navy), var(--rb-yellow)); border-radius:14px 0 0 14px; transition:height .4s var(--ease); }
+  .proj-card:hover::after { height:100%; }
+  .proj-card:hover { border-color:rgba(28,29,158,.45); transform:translateY(-5px); box-shadow:0 24px 60px rgba(0,0,0,.45), 0 0 30px rgba(28,29,158,.1); }
+  .proj-num { font-size:9px; letter-spacing:.15em; color:var(--rb-red); margin-bottom:12px; }
+  .proj-title { font-family:var(--sans); font-size:17px; font-weight:700; color:var(--text-primary); margin-bottom:11px; line-height:1.3; }
+  .proj-desc { font-size:11.5px; line-height:1.85; color:var(--text-secondary); margin-bottom:16px; }
+  .proj-stack { display:flex; flex-wrap:wrap; gap:7px; }
+  .ptag { font-size:9.5px; padding:3px 9px; border-radius:4px; background:rgba(255,255,255,.03); border:1px solid var(--glass-border); color:var(--text-muted); letter-spacing:.04em; }
+
+  /* ══ PUB ══ */
+  .pub-card { background:var(--glass-bg); border:1px solid var(--glass-border); border-left:3px solid var(--rb-red); border-radius:12px; padding:28px; display:flex; gap:22px; transition:transform .25s, border-color .25s; }
+  .pub-card:hover { transform:translateY(-3px); border-color:rgba(28,29,158,.45); }
+  .pub-ico { font-size:26px; flex-shrink:0; }
+  .pub-title { font-family:var(--sans); font-size:15px; font-weight:700; color:var(--text-primary); margin-bottom:8px; line-height:1.4; }
+  .pub-conf { font-size:11px; color:var(--text-muted); margin-bottom:9px; }
+  .pub-doi { font-size:10px; color:var(--rb-blue); letter-spacing:.05em; }
+
+  /* ══ CONTACT ══ */
+  .contact-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:14px; }
+  .contact-item { background:var(--glass-bg); border:1px solid var(--glass-border); border-radius:10px; padding:18px 20px; display:flex; gap:12px; align-items:center; text-decoration:none; cursor:pointer; transition:border-color .25s, transform .25s; }
+  .contact-item:hover { border-color:rgba(255,215,0,.3); transform:translateY(-3px); }
+  .ci-icon { font-size:18px; }
+  .ci-lbl { font-size:9px; color:var(--text-muted); letter-spacing:.1em; text-transform:uppercase; margin-bottom:3px; }
+  .ci-val { font-size:12px; color:var(--text-primary); }
+
+  /* ══ FOOTER ══ */
+  footer { border-top:1px solid var(--glass-border); padding:22px; text-align:center; font-size:10px; color:var(--text-muted); letter-spacing:.1em; }
+  footer b { color:var(--rb-yellow); }
+</style>
+</head>
+<body>
+
+<div id="rb-cursor"></div>
+<div id="rb-ring"></div>
+<div id="glow"></div>
+<canvas id="bg-canvas"></canvas>
+
+<!-- RB F1 car track -->
+<div class="track-wrap">
+  <div class="track-road"></div>
+  <svg class="track-car" viewBox="0 0 64 20" xmlns="http://www.w3.org/2000/svg">
+    <rect x="8" y="8" width="44" height="7" rx="2" fill="#1c1d9e"/>
+    <rect x="18" y="5" width="24" height="6" rx="2" fill="#1c1d9e"/>
+    <rect x="26" y="3" width="14" height="5" rx="1.5" fill="#2a2bc8"/>
+    <rect x="50" y="10" width="10" height="2" rx="1" fill="#d40000"/>
+    <rect x="4" y="7" width="8" height="2" rx="1" fill="#d40000"/>
+    <ellipse cx="16" cy="16" rx="5" ry="4" fill="#111"/>
+    <ellipse cx="48" cy="16" rx="5" ry="4" fill="#111"/>
+    <ellipse cx="16" cy="16" rx="2.5" ry="2" fill="#333"/>
+    <ellipse cx="48" cy="16" rx="2.5" ry="2" fill="#333"/>
+    <rect x="8" y="8" width="44" height="2" rx="1" fill="#ffd700" opacity="0.5"/>
+    <ellipse cx="4" cy="12" rx="6" ry="3" fill="#d40000" opacity="0.4"/>
+    <ellipse cx="2" cy="12" rx="3" ry="2" fill="#ff6600" opacity="0.3"/>
+  </svg>
+</div>
+
+<!-- TELEMETRY BAR -->
+<header class="tele-bar">
+  <div class="tele-left">
+    <div class="tele-item"><div class="live-dot"></div><span class="tele-lbl">Status</span><span class="tele-val green">LIVE</span></div>
+    <div class="tele-item"><span class="tele-lbl">Lap</span><span class="tele-val yellow" id="lap-ctr">001</span></div>
+    <div class="tele-item"><span class="tele-lbl">DRS</span><span class="tele-val red">OPEN</span></div>
+    <div class="tele-item"><span class="tele-lbl">RPM</span><div class="rpm-bar-wrap" id="rpm-bars"></div></div>
+  </div>
+  <nav class="nav-links">
+    <a href="#skills">Skills</a>
+    <a href="#projects">Builds</a>
+    <a href="#publications">Research</a>
+    <a href="#contact">Comms</a>
+  </nav>
+</header>
+
+<!-- Side HUD -->
+<div class="side-hud">
+  <div class="hud-pip on"  data-s="hero"         onclick="document.getElementById('hero').scrollIntoView({behavior:'smooth'})"></div>
+  <div class="hud-pip"     data-s="skills"        onclick="document.getElementById('skills').scrollIntoView({behavior:'smooth'})"></div>
+  <div class="hud-pip"     data-s="projects"      onclick="document.getElementById('projects').scrollIntoView({behavior:'smooth'})"></div>
+  <div class="hud-pip"     data-s="publications"  onclick="document.getElementById('publications').scrollIntoView({behavior:'smooth'})"></div>
+  <div class="hud-pip"     data-s="contact"       onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})"></div>
+</div>
+
+<!-- Gear HUD -->
+<div class="gear-hud">
+  <span class="tele-lbl">GEAR</span>
+  <span class="gear-num" id="gear-num">1</span>
+  <span class="tele-lbl" id="speed-val">0 km/h</span>
+</div>
+
+<div class="page">
+
+  <!-- HERO -->
+  <section id="hero" style="position:relative;">
+    <div class="terminal-card" id="tcard">
+      <div class="term-bar">
+        <div class="tdots"><div class="tdot c"></div><div class="tdot m"></div><div class="tdot x"></div></div>
+        <div class="term-title-lbl">cockpit@utkarsh — driver-console</div>
+        <div class="rb-badge">🐂 RB ACADEMY</div>
+      </div>
+      <div class="term-body">
+        <div class="tline"><span class="tp">~ </span><span class="tk">whoami</span></div>
+        <div class="tline"><span class="tv big">UTKARSH</span></div>
+        <div class="tdiv"></div>
+        <div class="tline"><span class="tp">→ </span><span class="tk">driver   </span><span class="tv">utkarsh · #1 seat</span></div>
+        <div class="tline"><span class="tp">→ </span><span class="tk">team     </span><span class="tv hl">KIIT University · B.Tech 2024–28</span></div>
+        <div class="tline"><span class="tp">→ </span><span class="tk">role     </span><span class="tv bl">ML Engineer · CV Researcher</span></div>
+        <div class="tline"><span class="tp">→ </span><span class="tk">chassis  </span><span class="tv">Python · ML · NLP · Computer Vision</span></div>
+        <div class="tline"><span class="tp">→ </span><span class="tk">best_lap </span><span class="tv">CGPA 8.90 / 10 · IEEE Author</span></div>
+        <div class="tline"><span class="tp">→ </span><span class="tk">status   </span><span class="tv ok">PUSHING LIMITS <span class="tcur"></span></span></div>
+        <div class="cta-row">
+          <a class="btn-p" href="#projects">▶ &nbsp;View Builds</a>
+          <a class="btn-g" href="#contact">◎ &nbsp;Open Comms</a>
+          <a class="btn-g" href="https://github.com/voidutk" target="_blank">⌥ &nbsp;GitHub</a>
+        </div>
+      </div>
+    </div>
+    <div class="scroll-cue">SCROLL<div class="sc-arr"></div></div>
+  </section>
+
+  <div class="flag-div" id="flag1"></div>
+
+  <!-- SKILLS -->
+  <section id="skills" class="section">
+    <div class="sec-head reveal"><div class="sec-idx">01</div><h2 class="sec-title">System Specs</h2><div class="sec-line"></div></div>
+    <div class="skills-grid">
+      <div class="skill-row reveal"><div class="skill-lbl">Languages</div><div class="skill-track"><div class="skill-fill" data-w="92%"></div></div><div class="skill-tags"><span class="stag">Python</span><span class="stag">Java</span><span class="stag">C</span><span class="stag">JavaScript</span></div></div>
+      <div class="skill-row reveal"><div class="skill-lbl">Machine Learning</div><div class="skill-track"><div class="skill-fill gold" data-w="88%"></div></div><div class="skill-tags"><span class="stag">ML</span><span class="stag">NLP</span><span class="stag">Computer Vision</span><span class="stag">GANs</span></div></div>
+      <div class="skill-row reveal"><div class="skill-lbl">Core CS</div><div class="skill-track"><div class="skill-fill" data-w="85%"></div></div><div class="skill-tags"><span class="stag">DSA</span><span class="stag">OOP</span><span class="stag">System Design</span></div></div>
+      <div class="skill-row reveal"><div class="skill-lbl">Toolchain</div><div class="skill-track"><div class="skill-fill gold" data-w="80%"></div></div><div class="skill-tags"><span class="stag">Linux</span><span class="stag">Git</span><span class="stag">Streamlit</span><span class="stag">MediaPipe</span><span class="stag">p5.js</span></div></div>
+      <div class="skill-row reveal"><div class="skill-lbl">NLP Stack</div><div class="skill-track"><div class="skill-fill" data-w="78%"></div></div><div class="skill-tags"><span class="stag">NLTK</span><span class="stag">spaCy</span><span class="stag">Cosine Similarity</span></div></div>
+      <div class="skill-row reveal"><div class="skill-lbl">APIs &amp; Models</div><div class="skill-track"><div class="skill-fill gold" data-w="75%"></div></div><div class="skill-tags"><span class="stag">Gemini API</span><span class="stag">EfficientNet</span><span class="stag">PDF/DOCX</span></div></div>
+    </div>
+  </section>
+
+  <div class="flag-div" id="flag2"></div>
+
+  <!-- PROJECTS -->
+  <section id="projects" class="section">
+    <div class="sec-head reveal"><div class="sec-idx">02</div><h2 class="sec-title">Race Builds</h2><div class="sec-line"></div></div>
+    <div class="proj-grid">
+      <div class="proj-card reveal">
+        <div class="proj-num">BUILD · 001</div>
+        <div class="proj-title">India Supply Chain AI Dashboard</div>
+        <div class="proj-desc">AI-powered risk assessment for the Indian market. Real-time executive insights via Gemini API, live USD–INR conversion, and interactive analytics dashboards.</div>
+        <div class="proj-stack"><span class="ptag">Python</span><span class="ptag">Streamlit</span><span class="ptag">Gemini API</span><span class="ptag">Analytics</span></div>
+      </div>
+      <div class="proj-card reveal">
+        <div class="proj-num">BUILD · 002</div>
+        <div class="proj-title">AI-Powered Resume Analyzer</div>
+        <div class="proj-desc">NLP candidate ranking using cosine similarity, spaCy, and NLTK. Supports PDF/DOCX parsing with a full Streamlit interface.</div>
+        <div class="proj-stack"><span class="ptag">NLTK</span><span class="ptag">spaCy</span><span class="ptag">Streamlit</span><span class="ptag">NLP</span></div>
+      </div>
+      <div class="proj-card reveal">
+        <div class="proj-num">BUILD · 003</div>
+        <div class="proj-title">Hand Gesture Particle Engine</div>
+        <div class="proj-desc">Real-time gesture recognition driving an interactive browser particle engine — attraction, repulsion, and burst simulations via hand tracking.</div>
+        <div class="proj-stack"><span class="ptag">JavaScript</span><span class="ptag">MediaPipe</span><span class="ptag">p5.js</span><span class="ptag">CV</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="flag-div" id="flag3"></div>
+
+  <!-- PUBLICATIONS -->
+  <section id="publications" class="section">
+    <div class="sec-head reveal"><div class="sec-idx">03</div><h2 class="sec-title">Research Log</h2><div class="sec-line"></div></div>
+    <div class="reveal">
+      <div class="pub-card">
+        <div class="pub-ico">📄</div>
+        <div>
+          <div class="pub-title">Semi-Supervised Oral Cancer Image Classification Using GAN-based Augmentation and EfficientNet-B3</div>
+          <div class="pub-conf">2025 · DMIHER Intl. Conference on AI in Healthcare, Education &amp; Industry (IDICAIHEI) · IEEE</div>
+          <div class="pub-doi">DOI: 10.1109/IDCAIHE65991.2025.11379848</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="flag-div" id="flag4"></div>
+
+  <!-- CONTACT -->
+  <section id="contact" class="section">
+    <div class="sec-head reveal"><div class="sec-idx">04</div><h2 class="sec-title">Open Comms</h2><div class="sec-line"></div></div>
+    <div class="contact-grid reveal">
+      <a class="contact-item" href="mailto:utkarsh0549@gmail.com">
+        <div class="ci-icon">✉</div><div><div class="ci-lbl">Email</div><div class="ci-val">utkarsh0549@gmail.com</div></div>
+      </a>
+      <a class="contact-item" href="https://linkedin.com/in/utkarsh-void" target="_blank">
+        <div class="ci-icon">⬡</div><div><div class="ci-lbl">LinkedIn</div><div class="ci-val">utkarsh-void</div></div>
+      </a>
+      <a class="contact-item" href="https://github.com/voidutk" target="_blank">
+        <div class="ci-icon">◈</div><div><div class="ci-lbl">GitHub</div><div class="ci-val">voidutk</div></div>
+      </a>
+      <a class="contact-item" href="tel:+918130557070">
+        <div class="ci-icon">◎</div><div><div class="ci-lbl">Phone</div><div class="ci-val">+91 81305 57070</div></div>
+      </a>
+    </div>
+  </section>
+
+</div>
+
+<footer>UTKARSH · <b>KIIT 2024–28</b> · IEEE Author · ML Engineer · <b>Cockpit Mode Active</b></footer>
+
+<script>
+/* ══ CURSOR ══ */
+const cur = document.getElementById('rb-cursor');
+const rng = document.getElementById('rb-ring');
+const glw = document.getElementById('glow');
+let mx = window.innerWidth/2, my = window.innerHeight/2;
+let rx = mx, ry = my;
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cur.style.left = mx + 'px';
+  cur.style.top  = my + 'px';
+  glw.style.left = mx + 'px';
+  glw.style.top  = my + 'px';
+});
+
+(function ring() {
+  rx += (mx - rx) * 0.13;
+  ry += (my - ry) * 0.13;
+  rng.style.left = rx + 'px';
+  rng.style.top  = ry + 'px';
+  requestAnimationFrame(ring);
+})();
+
+document.addEventListener('mouseover', e => {
+  if (e.target.closest('a, button, .proj-card, .contact-item, .skill-row, .hud-pip'))
+    document.body.classList.add('hov');
+});
+document.addEventListener('mouseout', e => {
+  if (e.target.closest('a, button, .proj-card, .contact-item, .skill-row, .hud-pip'))
+    document.body.classList.remove('hov');
+});
+
+/* ══ CANVAS ══ */
+const cvs = document.getElementById('bg-canvas');
+const ctx = cvs.getContext('2d');
+let W, H;
+function resize() { W = cvs.width = window.innerWidth; H = cvs.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+const stars = Array.from({length: 200}, () => ({
+  x: Math.random(), y: Math.random(),
+  r: Math.random() * 1.2 + 0.2,
+  a: Math.random(), da: (Math.random() - .5) * .003
+}));
+
+const waveDefs = [
+  {amp:60, freq:.0011, spd:.00038, yp:.56, alpha:.026, col:'28,29,158'},
+  {amp:40, freq:.0017, spd:.00055, yp:.66, alpha:.020, col:'59,75,200'},
+  {amp:30, freq:.001,  spd:.0003,  yp:.46, alpha:.015, col:'212,0,0'},
+];
+
+let tick = 0;
+function drawBg() {
+  ctx.clearRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W/2, H*.45, 0, W/2, H*.45, W*.85);
+  g.addColorStop(0, '#060a1a');
+  g.addColorStop(1, '#02040e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  waveDefs.forEach(w => {
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 3) {
+      const y = H * w.yp
+        + Math.sin(x * w.freq + tick * w.spd * 9000) * w.amp
+        + Math.sin(x * w.freq * 2.4 + tick * w.spd * 6000) * w.amp * .4;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H); ctx.closePath();
+    ctx.fillStyle = `rgba(${w.col},${w.alpha})`; ctx.fill();
+  });
+
+  stars.forEach(s => {
+    s.a += s.da;
+    if (s.a > 1 || s.a < 0) s.da *= -1;
+    ctx.beginPath();
+    ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(200,215,255,${s.a * .55})`; ctx.fill();
+  });
+
+  tick++; requestAnimationFrame(drawBg);
+}
+drawBg();
+
+/* ══ 3D TILT (decoupled from float so card still floats) ══ */
+const tcard = document.getElementById('tcard');
+let pmx = 0, pmy = 0;
+document.addEventListener('mousemove', e => {
+  pmx = e.clientX / window.innerWidth - .5;
+  pmy = e.clientY / window.innerHeight - .5;
+});
+(function tilt() {
+  const floatY = Math.sin(Date.now() / 7000) * 9;
+  tcard.style.transform = `translateY(${floatY}px) perspective(1300px) rotateX(${pmy * 2.5}deg) rotateY(${pmx * 2.5}deg)`;
+  requestAnimationFrame(tilt);
+})();
+
+/* ══ CHECKERED FLAGS ══ */
+['flag1','flag2','flag3','flag4'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  for (let i = 0; i < 36; i++) {
+    const c = document.createElement('div');
+    c.className = 'flag-cell';
+    el.appendChild(c);
+  }
+});
+
+/* ══ RPM BARS ══ */
+const rpmWrap = document.getElementById('rpm-bars');
+for (let i = 0; i < 12; i++) {
+  const s = document.createElement('div');
+  s.className = 'rpm-seg';
+  rpmWrap.appendChild(s);
+}
+let rpmLvl = 0, rpmDir = 1;
+setInterval(() => {
+  rpmLvl += rpmDir * (Math.random() * 1.5 + .5);
+  if (rpmLvl >= 12 || rpmLvl <= 0) rpmDir *= -1;
+  rpmLvl = Math.max(0, Math.min(12, rpmLvl));
+  rpmWrap.querySelectorAll('.rpm-seg').forEach((s, i) => {
+    s.classList.remove('lit', 'warn', 'redzone');
+    if (i < rpmLvl) {
+      if (i < 8) s.classList.add('lit');
+      else if (i < 10) s.classList.add('warn');
+      else s.classList.add('redzone');
+    }
+  });
+}, 110);
+
+/* ══ LAP COUNTER ══ */
+let lap = 1;
+setInterval(() => {
+  lap++;
+  document.getElementById('lap-ctr').textContent = String(lap).padStart(3, '0');
+}, 9000);
+
+/* ══ GEAR + SPEED ══ */
+const gears  = [1, 2, 3, 4, 5, 6, 7];
+const speeds = [0, 60, 120, 185, 240, 290, 330];
+let gi = 0, gd = 1;
+setInterval(() => {
+  gi += gd;
+  if (gi >= 6) gd = -1;
+  if (gi <= 0) gd = 1;
+  document.getElementById('gear-num').textContent  = gears[gi];
+  document.getElementById('speed-val').textContent = speeds[gi] + ' km/h';
+}, 2200);
+
+/* ══ SCROLL REVEAL ══ */
+const reveals = document.querySelectorAll('.reveal');
+const rObs = new IntersectionObserver(entries => {
+  entries.forEach((e, i) => {
+    if (e.isIntersecting) {
+      setTimeout(() => {
+        e.target.classList.add('vis');
+        e.target.querySelectorAll('.skill-fill').forEach(b => {
+          b.style.width = b.dataset.w;
+        });
+      }, i * 90);
+    }
+  });
+}, {threshold: .12});
+reveals.forEach(r => rObs.observe(r));
+
+/* ══ SECTION HUD DOTS ══ */
+const secEls = document.querySelectorAll('#hero,#skills,#projects,#publications,#contact');
+const pips   = document.querySelectorAll('.hud-pip');
+const sObs   = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting)
+      pips.forEach(p => p.classList.toggle('on', p.dataset.s === e.target.id));
+  });
+}, {threshold: .4});
+secEls.forEach(s => sObs.observe(s));
+</script>
+</body>
+</html>
